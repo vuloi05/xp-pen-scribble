@@ -18,6 +18,23 @@ class InkPadLauncher
         distDir = Path.Combine(baseDir, "dist");
         if (!Directory.Exists(distDir))
         {
+            distDir = Path.Combine(Directory.GetCurrentDirectory(), "dist");
+        }
+        if (!Directory.Exists(distDir))
+        {
+            try
+            {
+                string asmLoc = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+                if (!string.IsNullOrEmpty(asmLoc))
+                {
+                    string candidate = Path.Combine(asmLoc, "dist");
+                    if (Directory.Exists(candidate)) distDir = candidate;
+                }
+            }
+            catch { }
+        }
+        if (!Directory.Exists(distDir))
+        {
             MessageBox.Show("Không tìm thấy thư mục dist. Vui lòng chạy npm run build trước.", "InkPad Scribble", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
