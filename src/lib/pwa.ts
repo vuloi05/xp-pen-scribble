@@ -15,6 +15,7 @@ const UPDATE_INTERVAL_MS = 10 * 60 * 1000;
 let initialized = false;
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let waitingWorker: ServiceWorker | null = null;
+let updateAvailable = false;
 let updateDismissed = false;
 let reloading = false;
 let lastCheck = 0;
@@ -25,7 +26,7 @@ const listeners = new Set<() => void>();
 function emit() {
   const next: PwaSnapshot = {
     canInstall: deferredPrompt !== null,
-    updateReady: waitingWorker !== null && !updateDismissed,
+    updateReady: (waitingWorker !== null || updateAvailable) && !updateDismissed,
   };
   if (next.canInstall === snapshot.canInstall && next.updateReady === snapshot.updateReady) return;
   snapshot = next;
@@ -61,8 +62,14 @@ export async function promptInstall(): Promise<void> {
 }
 
 export function applyUpdate(): void {
-  if (!waitingWorker) return;
-  waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  if (waitingWorker) {
+    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    return;
+  }
+  if (!reloading) {
+    reloading = true;
+    window.location.reload();
+  }
 }
 
 export function dismissUpdate(): void {
@@ -76,6 +83,12 @@ function setWaiting(worker: ServiceWorker | null) {
     updateDismissed = false;
     emit();
   }
+}
+
+function markUpdateAvailable() {
+  updateAvailable = true;
+  updateDismissed = false;
+  emit();
 }
 
 export function initPwa(): void {
@@ -107,10 +120,17 @@ export function initPwa(): void {
 
   if (!canRegisterSw) return;
 
+  const hadController = Boolean(navigator.serviceWorker.controller);
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) return;
-    reloading = true;
-    window.location.reload();
+    if (!hadController) return;
+    if (waitingWorker) {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+      return;
+    }
+    markUpdateAvailable();
   });
 
   const swUrl = `${import.meta.env.BASE_URL}sw.js`;
