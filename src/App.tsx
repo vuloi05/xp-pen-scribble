@@ -6,6 +6,7 @@ import { PageView } from './components/PageView';
 import { HelpDialog } from './components/HelpDialog';
 import { StatusBar } from './components/StatusBar';
 import { destroyPdf, getPageViewports, loadPdf } from './lib/pdf';
+import { applyUpdate, dismissUpdate, usePwa } from './lib/pwa';
 import { flushNow } from './lib/scribble';
 import { FONT_FAMILY, uid } from './lib/ink';
 
@@ -17,6 +18,7 @@ export default function App() {
   const pages = useStore((s) => s.pages);
   const tool = useStore((s) => s.tool);
   const toast = useStore((s) => s.toast);
+  const { updateReady } = usePwa();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -237,6 +239,17 @@ export default function App() {
         </div>
       </main>
       <StatusBar />
+      {updateReady && (
+        <div className="update-banner" role="status">
+          <span>Đã có phiên bản mới</span>
+          <button className="chip" onClick={applyUpdate}>
+            Cập nhật ngay
+          </button>
+          <button className="chip ghost" onClick={dismissUpdate} title="Để sau">
+            ×
+          </button>
+        </div>
+      )}
       {toast && <div className="toast">{toast}</div>}
       {dragOver && <div className="drop-hint">Thả file PDF vào đây</div>}
       {help && (

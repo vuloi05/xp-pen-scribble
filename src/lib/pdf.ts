@@ -11,9 +11,9 @@ export async function loadPdf(bytes: Uint8Array): Promise<PdfDoc> {
   // pdf.js chuyển (transfer) buffer sang worker → truyền bản sao để giữ bytes gốc cho lúc xuất file
   return pdfjs.getDocument({
     data: bytes.slice(),
-    cMapUrl: '/pdfjs/cmaps/',
+    cMapUrl: `${import.meta.env.BASE_URL}pdfjs/cmaps/`,
     cMapPacked: true,
-    standardFontDataUrl: '/pdfjs/standard_fonts/',
+    standardFontDataUrl: `${import.meta.env.BASE_URL}pdfjs/standard_fonts/`,
   }).promise;
 }
 

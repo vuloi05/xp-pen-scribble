@@ -6,8 +6,20 @@
 
 ## 🚀 Cách mở và sử dụng ngay
 
-- **Cách 1 (Khuyên dùng hàng ngày):** Nhấp đúp trực tiếp vào biểu tượng **InkPad Scribble** ngoài **Màn hình chính (Desktop)** hoặc tìm **InkPad Scribble** trong **Start Menu** (file chạy gốc là [`InkPad.exe`](file:///c:/Users/loivt/Downloads/write/InkPad.exe)). Ứng dụng sẽ mở thành một cửa sổ Desktop độc lập mà không cần chạy bất kỳ câu lệnh nào.
-- **Cách 2 (Dành cho chỉnh sửa code):** Chạy `npm run dev` để mở tại `http://localhost:5173`, sau khi sửa code chạy `npm run build` để cập nhật cho `InkPad.exe`.
+- **Cách 1 (Khuyên dùng — Web App / PWA trên Cloudflare Pages):**
+  1. Mở đường link ứng dụng (ví dụ `https://xp-pen-scribble.pages.dev`) bằng **Microsoft Edge** hoặc **Google Chrome**.
+  2. Bấm nút **Cài app** trên thanh công cụ (hoặc biểu tượng *Install / Cài đặt* trên thanh địa chỉ) → ghim ra **Desktop / Start Menu / Taskbar**.
+  3. Từ lần sau, mở app như phần mềm Windows bình thường (cửa sổ độc lập, **dùng offline được** cho viết tay & PDF; chỉ nhận diện Scribble mới cần Internet). Mỗi khi push code mới lên GitHub, ứng dụng sẽ tự tải bản mới và hiện thông báo **Cập nhật ngay**.
+
+  **Cấu hình deploy trên Cloudflare Pages (chỉ làm 1 lần):**
+  1. Vào Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** và chọn repo `xp-pen-scribble`.
+  2. Framework preset: **Vite**.
+  3. Build command: `npm run build` · Build output directory: `dist`. (Phiên bản Node `22` được đọc tự động từ `.nvmrc`, cache headers cho PWA được cấu hình trong `public/_headers`).
+  4. Bấm **Save and Deploy** là có link dùng ngay.
+
+- **Cách 2 (Chạy cục bộ / Dev):**
+  - Chạy `npm run dev` để mở tại `http://localhost:5173`.
+  - Sau khi sửa code, chạy `npm run build` để cập nhật `dist/` cho launcher Windows [`InkPad.exe`](InkPad.exe).
 
 ---
 

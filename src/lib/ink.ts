@@ -2,7 +2,7 @@ import { getStroke } from 'perfect-freehand';
 import type { Point, Stroke } from '../types';
 
 export const FONT_FAMILY = 'MPLUS1p';
-export const FONT_URL = '/fonts/MPLUS1p-Regular.ttf';
+export const FONT_URL = `${import.meta.env.BASE_URL}fonts/MPLUS1p-Regular.ttf`;
 export const LINE_HEIGHT = 1.25;
 
 export function strokeOptions(s: Pick<Stroke, 'kind' | 'size' | 'simulatePressure'>, last = true) {

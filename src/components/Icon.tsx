@@ -16,6 +16,7 @@ const P = {
   help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
   settings: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
   blank: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9ZM14 3v6h6',
+  install: 'M4 4h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4M4 4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4M12 12v9M9 18l3 3 3-3',
 };
 
 export type IconName = keyof typeof P;

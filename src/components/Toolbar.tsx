@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Lang, Tool } from '../types';
 import { useStore } from '../store';
+import { promptInstall, usePwa } from '../lib/pwa';
 import { Icon, type IconName } from './Icon';
 
 const TOOLS: { id: Tool; icon: IconName; label: string; key: string }[] = [
@@ -42,6 +43,7 @@ export function Toolbar(p: Props) {
   const set = useStore((s) => s.set);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
+  const { canInstall } = usePwa();
   const [showSettings, setShowSettings] = useState(false);
 
   return (
@@ -126,6 +128,15 @@ export function Toolbar(p: Props) {
         <button className="btn icon" onClick={p.onCopyText} title="Sao chép toàn bộ chữ đã chuyển">
           <Icon name="copy" />
         </button>
+        {canInstall && (
+          <button
+            className="btn"
+            onClick={() => void promptInstall()}
+            title="Cài thành ứng dụng Desktop (có icon ngoài màn hình chính)"
+          >
+            <Icon name="install" /> <span>Cài app</span>
+          </button>
+        )}
         <button className="btn primary" onClick={p.onExport} disabled={p.busy} title="Xuất PDF (Ctrl+S)">
           <Icon name="download" /> <span>{p.busy ? 'Đang xuất…' : 'Xuất PDF'}</span>
         </button>
