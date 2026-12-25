@@ -1,4 +1,4 @@
-import { BlendMode, PDFDocument, degrees, rgb } from 'pdf-lib';
+import { BlendMode, PDFDocument, degrees, rgb, type PDFImage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { Page } from '../types';
 import type { PdfDoc } from './pdf';
@@ -10,9 +10,34 @@ function hexToRgb(hex: string) {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
+function dataUrlToBytes(dataUrl: string): Uint8Array {
+  const comma = dataUrl.indexOf(',');
+  const b64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function embedDataUrl(
+  out: PDFDocument,
+  cache: Map<string, PDFImage>,
+  src: string,
+  mimeType?: 'image/png' | 'image/jpeg',
+): Promise<PDFImage> {
+  const hit = cache.get(src);
+  if (hit) return hit;
+  const bytes = dataUrlToBytes(src);
+  const isJpg = mimeType === 'image/jpeg' || src.startsWith('data:image/jpeg');
+  const embedded = isJpg ? await out.embedJpg(bytes) : await out.embedPng(bytes);
+  cache.set(src, embedded);
+  return embedded;
+}
+
 /**
- * Xuất PDF: giữ nguyên trang PDF gốc, vẽ nét mực dạng vector và chữ gõ máy dạng text thật
- * (chọn/copy/tìm kiếm được), nhúng font Unicode hỗ trợ Việt + Nhật + Anh.
+ * Xuất PDF: giữ nguyên trang PDF gốc (hoặc nền Word .docx), nhúng ảnh đã dán,
+ * vẽ nét mực dạng vector và chữ gõ máy dạng text thật (chọn/copy/tìm kiếm được),
+ * nhúng font Unicode hỗ trợ Việt + Nhật + Anh.
  */
 export async function exportPdf(pages: Page[], pdfBytes: Uint8Array | null, pdfDoc: PdfDoc | null): Promise<Uint8Array> {
   const out = await PDFDocument.create();
@@ -24,6 +49,7 @@ export async function exportPdf(pages: Page[], pdfBytes: Uint8Array | null, pdfD
   const desc = fk.descent / fk.unitsPerEm; // âm
 
   const src = pdfBytes ? await PDFDocument.load(pdfBytes, { ignoreEncryption: true }) : null;
+  const imageCache = new Map<string, PDFImage>();
 
   for (const page of pages) {
     let toPdf: (x: number, y: number) => [number, number];
@@ -36,6 +62,21 @@ export async function exportPdf(pages: Page[], pdfBytes: Uint8Array | null, pdfD
     } else {
       pdfPage = out.addPage([page.width, page.height]);
       toPdf = (x, y) => [x, page.height - y];
+      if (page.bgImage) {
+        const bg = await embedDataUrl(out, imageCache, page.bgImage, 'image/png');
+        pdfPage.drawImage(bg, { x: 0, y: 0, width: page.width, height: page.height });
+      }
+    }
+
+    for (const img of page.images) {
+      const embedded = await embedDataUrl(out, imageCache, img.src, img.mimeType);
+      const [bx, by] = toPdf(img.x, img.y + img.h);
+      const [rx, ry] = toPdf(img.x + img.w, img.y + img.h);
+      const [tx, ty] = toPdf(img.x, img.y);
+      const w = Math.hypot(rx - bx, ry - by);
+      const h = Math.hypot(tx - bx, ty - by);
+      const angle = (Math.atan2(ry - by, rx - bx) * 180) / Math.PI;
+      pdfPage.drawImage(embedded, { x: bx, y: by, width: w, height: h, rotate: degrees(angle) });
     }
 
     // drawSvgPath lật trục Y (scale 1,-1) quanh gốc (x,y) → truyền -y để về đúng toạ độ PDF

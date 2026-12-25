@@ -32,8 +32,9 @@
    - **Gạch xoá (Scratch-out)**: Quẹt zig-zag qua lại lên dòng chữ để xoá nhanh như iPad.
    - **Thanh sửa nhanh**: Chạm vào chữ để đổi các từ gợi ý khác, phóng to/thu nhỏ cỡ chữ, sửa bàn phím hoặc bấm `↶ Nét tay` để trả lại nét vẽ gốc.
 
-2. **Ghi chú đè lên PDF**:
-   - Bấm **Mở PDF** hoặc kéo thả file `.pdf` vào cửa sổ.
+2. **Ghi chú đè lên PDF, Word (`.docx`) & dán ảnh (`Ctrl+V`)**:
+   - Bấm **Mở file** (`Ctrl+O`) hoặc kéo thả file `.pdf` / `.docx` vào cửa sổ (file Word được đọc trực tiếp trên trình duyệt, chạy offline, không tải file lên server).
+   - Nhấn **`Ctrl+V`** để dán ảnh chụp màn hình (`Win+Shift+S`), ảnh copy từ web/Zalo/Word, hoặc kéo thả file ảnh (`.png`, `.jpg`, `.webp`) vào trang đang xem. Có thể viết tay/Scribble/dạ quang trực tiếp đè lên ảnh; dùng công cụ **Chọn (`V`)** để kéo di chuyển, kéo 4 góc để chỉnh cỡ giữ đúng tỉ lệ, và bấm `Delete` hoặc nút **Xoá** để bỏ (tẩy `E` sẽ không xoá nhầm ảnh).
    - Hỗ trợ cuộn nhiều trang, phóng to thu nhỏ mượt mà.
 
 3. **Bút vẽ tay chuyên dụng**:

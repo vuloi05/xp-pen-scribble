@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { blankPage, useStore } from './store';
+import { blankPage, updatePage, useStore } from './store';
 import type { Lang, Page, Tool } from './types';
 import { Toolbar } from './components/Toolbar';
 import { PageView } from './components/PageView';
 import { HelpDialog } from './components/HelpDialog';
 import { StatusBar } from './components/StatusBar';
 import { destroyPdf, getPageViewports, loadPdf } from './lib/pdf';
+import { computePastedImageRect, normalizeImageBlob } from './lib/image';
 import { applyUpdate, dismissUpdate, usePwa } from './lib/pwa';
 import { flushNow } from './lib/scribble';
 import { FONT_FAMILY, uid } from './lib/ink';
+
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const isPdfFile = (f: File) => /pdf$/i.test(f.type || f.name);
+const isDocxFile = (f: File) => /\.docx$/i.test(f.name) || f.type === DOCX_MIME;
+const isLegacyDocFile = (f: File) => /\.doc$/i.test(f.name) && !/\.docx$/i.test(f.name);
 
 const TOOL_KEYS: Record<string, Tool> = { s: 'scribble', p: 'pen', h: 'highlighter', e: 'eraser', v: 'select' };
 const LANG_KEYS: Record<string, Lang> = { '1': 'vi', '2': 'en', '3': 'ja' };
@@ -53,8 +59,114 @@ export default function App() {
     setZoom('fit');
   }, [setZoom]);
 
+  const insertImageBlob = useCallback(async (blob: Blob) => {
+    try {
+      const normalized = await normalizeImageBlob(blob);
+      const st = useStore.getState();
+      const sc = scrollerRef.current;
+
+      let targetPage = st.pages[0];
+      let centerY = targetPage ? targetPage.height / 2 : 200;
+
+      if (sc && st.pages.length > 0) {
+        const scRect = sc.getBoundingClientRect();
+        const midY = scRect.top + scRect.height / 2;
+        const pageEls = Array.from(sc.querySelectorAll<HTMLElement>('[data-page-id]'));
+        let bestEl: HTMLElement | null = null;
+        let bestDist = Infinity;
+
+        for (const el of pageEls) {
+          const r = el.getBoundingClientRect();
+          const dist = midY >= r.top && midY <= r.bottom ? 0 : Math.min(Math.abs(midY - r.top), Math.abs(midY - r.bottom));
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestEl = el;
+          }
+        }
+
+        if (bestEl) {
+          const pid = bestEl.dataset.pageId;
+          const found = st.pages.find((p) => p.id === pid);
+          if (found) {
+            targetPage = found;
+            const r = bestEl.getBoundingClientRect();
+            const visTop = Math.max(r.top, scRect.top);
+            const visBot = Math.min(r.bottom, scRect.bottom);
+            const visMid = visBot > visTop ? (visTop + visBot) / 2 : midY;
+            centerY = (visMid - r.top) / Math.max(st.zoom, 0.1);
+          }
+        }
+      }
+
+      if (!targetPage) return;
+      const rect = computePastedImageRect(normalized.width, normalized.height, targetPage.width, targetPage.height, centerY);
+      const imageId = uid();
+
+      st.commit((pages) =>
+        updatePage(pages, targetPage.id, (p) => ({
+          ...p,
+          images: [
+            ...p.images,
+            { id: imageId, ...rect, src: normalized.src, mimeType: normalized.mimeType },
+          ],
+        })),
+      );
+      st.set({
+        tool: 'select',
+        selectedImage: { pageId: targetPage.id, imageId },
+        selected: null,
+        lastConverted: null,
+      });
+      st.showToast('Đã dán ảnh · Kéo để di chuyển, kéo góc để chỉnh cỡ');
+    } catch (e) {
+      console.error(e);
+      useStore.getState().showToast('Không dán được ảnh này: ' + (e as Error).message);
+    }
+  }, []);
+
   const openFile = useCallback(
     async (file: File) => {
+      if (file.type.startsWith('image/')) {
+        await insertImageBlob(file);
+        return;
+      }
+      if (isLegacyDocFile(file)) {
+        useStore.getState().showToast('Chưa hỗ trợ file .doc cũ — hãy lưu thành .docx hoặc PDF trong Word');
+        return;
+      }
+      if (isDocxFile(file)) {
+        flushNow();
+        setBusy(true);
+        useStore.getState().showToast('Đang mở file Word…');
+        try {
+          const { loadDocxAsPages } = await import('./lib/docx');
+          const list = await loadDocxAsPages(file);
+          const old = useStore.getState().pdfDoc;
+          useStore.getState().set({
+            pdfDoc: null,
+            pdfBytes: null,
+            pages: list,
+            past: [],
+            future: [],
+            pending: null,
+            lastConverted: null,
+            selected: null,
+            selectedImage: null,
+            editing: null,
+            fileName: file.name.replace(/\.docx$/i, ''),
+            zoom: fitZoom(list),
+          });
+          destroyPdf(old);
+          scrollerRef.current?.scrollTo({ top: 0 });
+          useStore.getState().showToast(`Đã mở file Word (${list.length} trang)`);
+        } catch (e) {
+          console.error(e);
+          useStore.getState().showToast('Không mở được file Word này');
+        } finally {
+          setBusy(false);
+        }
+        return;
+      }
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const doc = await loadPdf(bytes);
@@ -64,6 +176,7 @@ export default function App() {
           width: vp.width,
           height: vp.height,
           pdfIndex: i,
+          images: [],
           strokes: [],
           texts: [],
         }));
@@ -77,6 +190,8 @@ export default function App() {
           pending: null,
           lastConverted: null,
           selected: null,
+          selectedImage: null,
+          editing: null,
           fileName: file.name.replace(/\.pdf$/i, ''),
           zoom: fitZoom(list),
         });
@@ -87,15 +202,55 @@ export default function App() {
         useStore.getState().showToast('Không mở được file PDF này');
       }
     },
-    [fitZoom],
+    [fitZoom, insertImageBlob],
   );
+
+  // Dán ảnh bằng Ctrl+V (không chặn dán chữ khi đang sửa TextEditor)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const data = e.clipboardData;
+      if (!data) return;
+      let imgFile: File | null = null;
+      for (const item of Array.from(data.items ?? [])) {
+        if (item.type.startsWith('image/')) {
+          imgFile = item.getAsFile();
+          if (imgFile) break;
+        }
+      }
+      if (!imgFile) {
+        for (const f of Array.from(data.files ?? [])) {
+          if (f.type.startsWith('image/')) {
+            imgFile = f;
+            break;
+          }
+        }
+      }
+      if (!imgFile) return;
+      e.preventDefault();
+      void insertImageBlob(imgFile);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [insertImageBlob]);
 
   const newBlank = () => {
     const st = useStore.getState();
-    const hasContent = st.pages.some((p) => p.strokes.length || p.texts.length);
+    const hasContent = st.pages.some((p) => p.strokes.length || p.texts.length || p.images.length);
     if (hasContent && !confirm('Tạo tài liệu mới? Nội dung chưa xuất sẽ bị mất.')) return;
     destroyPdf(st.pdfDoc);
-    st.set({ pages: [blankPage()], pdfDoc: null, pdfBytes: null, past: [], future: [], fileName: 'ghi-chu', pending: null, lastConverted: null, selected: null });
+    st.set({
+      pages: [blankPage()],
+      pdfDoc: null,
+      pdfBytes: null,
+      past: [],
+      future: [],
+      fileName: 'ghi-chu',
+      pending: null,
+      lastConverted: null,
+      selected: null,
+      selectedImage: null,
+      editing: null,
+    });
   };
 
   const addPage = () => {
@@ -163,7 +318,11 @@ export default function App() {
         const sel = st.selected;
         st.commit((pages) => pages.map((p) => (p.id === sel.pageId ? { ...p, texts: p.texts.filter((t) => t.id !== sel.textId) } : p)));
         st.set({ selected: null });
-      } else if (k === 'escape') st.set({ selected: null, lastConverted: null });
+      } else if ((k === 'delete' || k === 'backspace') && st.selectedImage) {
+        const sel = st.selectedImage;
+        st.commit((pages) => pages.map((p) => (p.id === sel.pageId ? { ...p, images: p.images.filter((im) => im.id !== sel.imageId) } : p)));
+        st.set({ selectedImage: null });
+      } else if (k === 'escape') st.set({ selected: null, selectedImage: null, lastConverted: null });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -203,8 +362,15 @@ export default function App() {
       onDrop={(e) => {
         e.preventDefault();
         setDragOver(false);
-        const f = e.dataTransfer.files[0];
-        if (f && /pdf$/i.test(f.type || f.name)) void openFile(f);
+        const files = Array.from(e.dataTransfer.files ?? []);
+        if (!files.length) return;
+        const doc = files.find((f) => isPdfFile(f) || isDocxFile(f) || isLegacyDocFile(f));
+        if (doc) {
+          void openFile(doc);
+          return;
+        }
+        const imgs = files.filter((f) => f.type.startsWith('image/'));
+        for (const img of imgs) void insertImageBlob(img);
       }}
     >
       <Toolbar
@@ -220,7 +386,7 @@ export default function App() {
       <input
         ref={fileRef}
         type="file"
-        accept="application/pdf,.pdf"
+        accept={`application/pdf,.pdf,.docx,${DOCX_MIME}`}
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -251,7 +417,7 @@ export default function App() {
         </div>
       )}
       {toast && <div className="toast">{toast}</div>}
-      {dragOver && <div className="drop-hint">Thả file PDF vào đây</div>}
+      {dragOver && <div className="drop-hint">Thả file PDF, Word (.docx) hoặc ảnh vào đây</div>}
       {help && (
         <HelpDialog
           onClose={() => {

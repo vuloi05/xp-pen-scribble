@@ -32,7 +32,7 @@ export const TextBox = memo(function TextBox({ pageId, t, interactive, isSelecte
     e.stopPropagation();
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    useStore.getState().set({ selected: { pageId, textId: t.id }, lastConverted: null });
+    useStore.getState().set({ selected: { pageId, textId: t.id }, selectedImage: null, lastConverted: null });
     drag.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: t.x, oy: t.y, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {

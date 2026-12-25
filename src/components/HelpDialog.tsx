@@ -13,6 +13,8 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           <li>Nhận sai? Chạm vào <b>phương án gợi ý</b> hiện ngay dưới chữ, hoặc <b>↶ Nét tay</b> để trả lại nét viết.</li>
           <li>Đổi ngôn ngữ: phím <kbd>1</kbd> VI · <kbd>2</kbd> EN · <kbd>3</kbd> 日本 · <kbd>L</kbd> đổi vòng.</li>
           <li>Công cụ: <kbd>P</kbd> bút mực · <kbd>H</kbd> dạ quang · <kbd>E</kbd> tẩy · <kbd>V</kbd> chọn · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> · <kbd>Ctrl+S</kbd> xuất PDF.</li>
+          <li>Mở <b>PDF / Word (.docx)</b>: bấm <b>Mở file</b> (<kbd>Ctrl+O</kbd>) hoặc kéo thả file vào cửa sổ (file Word được đọc offline ngay trên trình duyệt).</li>
+          <li>Dán ảnh: nhấn <kbd>Ctrl+V</kbd> (ảnh chụp <kbd>Win+Shift+S</kbd> hoặc copy từ web/Zalo) hoặc kéo thả file ảnh. Có thể viết/tô đè lên ảnh; chọn công cụ <kbd>V</kbd> để kéo di chuyển, kéo 4 góc để phóng to/thu nhỏ, bấm <kbd>Delete</kbd> để xoá.</li>
           <li>Giữ <b>nút bên thân bút</b> khi viết → tẩy tạm thời.</li>
         </ul>
 

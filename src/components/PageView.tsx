@@ -6,6 +6,7 @@ import { eraseTextByRect, strokeHit } from '../lib/geometry';
 import { scribbleStrokeEnd, scribbleStrokeStart } from '../lib/scribble';
 import { TextBox } from './TextBox';
 import { TextActions } from './TextActions';
+import { ImageActions, ImageBox } from './ImageBox';
 
 type Gesture =
   | { mode: 'ink' | 'scribble'; pointerId: number; stroke: Stroke }
@@ -40,6 +41,7 @@ export const PageView = memo(function PageView({ page, index }: { page: Page; in
   const recognizing = useStore((s) => s.recognizing);
   const lastConverted = useStore((s) => (s.lastConverted?.pageId === page.id ? s.lastConverted : null));
   const selected = useStore((s) => (s.selected?.pageId === page.id ? s.selected : null));
+  const selectedImage = useStore((s) => (s.selectedImage?.pageId === page.id ? s.selectedImage : null));
   const editing = useStore((s) => (s.editing?.pageId === page.id ? s.editing : null));
 
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -169,7 +171,7 @@ export const PageView = memo(function PageView({ page, index }: { page: Page; in
       (document.activeElement as HTMLElement | null)?.blur();
       return;
     }
-    st.set({ lastConverted: null, selected: null });
+    st.set({ lastConverted: null, selected: null, selectedImage: null });
     const [x, y] = toPage(e.clientX, e.clientY);
     // Nút tẩy (đuôi bút) hoặc nút bên thân bút XP-Pen → tẩy tạm thời
     const barrelErase = e.pointerType === 'pen' && ((e.buttons & 32) !== 0 || (e.buttons & 2) !== 0);
@@ -257,15 +259,20 @@ export const PageView = memo(function PageView({ page, index }: { page: Page; in
     (editing ? null : selected && page.texts.find((t) => t.id === selected.textId)) ||
     (lastConverted && page.texts.find((t) => t.id === lastConverted.textId)) ||
     null;
+  const actionImage =
+    tool === 'select' && !editing && selectedImage
+      ? page.images.find((im) => im.id === selectedImage.imageId) ?? null
+      : null;
 
   return (
     <div className="page-shell">
       <div className="page-label">
         Trang {index + 1}
-        {page.pdfIndex === null ? ' · giấy trắng' : ''}
+        {page.pdfIndex === null ? (page.bgImage ? ' · Word' : ' · giấy trắng') : ''}
       </div>
       <div
         ref={wrapRef}
+        data-page-id={page.id}
         className={`page tool-${tool}`}
         style={{ width: W * zoom, height: H * zoom }}
         onPointerDown={onPointerDown}
@@ -278,10 +285,22 @@ export const PageView = memo(function PageView({ page, index }: { page: Page; in
       >
         {page.pdfIndex !== null ? (
           <canvas ref={pdfCanvasRef} className="layer pdf-layer" />
+        ) : page.bgImage ? (
+          <img src={page.bgImage} className="layer bg-image" alt="" draggable={false} />
         ) : (
           ruled && <div className="layer ruled" style={{ backgroundSize: `100% ${28 * zoom}px`, backgroundPositionY: `${60 * zoom}px` }} />
         )}
         <div className="layer content" style={{ width: W, height: H, transform: `scale(${zoom})` }}>
+          {page.images.map((im) => (
+            <ImageBox
+              key={im.id}
+              pageId={page.id}
+              img={im}
+              interactive={tool === 'select'}
+              isSelected={selectedImage?.imageId === im.id}
+              zoom={zoom}
+            />
+          ))}
           <svg className="layer ink" width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
             {page.strokes.map((s) => (
               <StrokeSvg key={s.id} s={s} />
@@ -305,6 +324,7 @@ export const PageView = memo(function PageView({ page, index }: { page: Page; in
         </div>
         <canvas ref={liveRef} className="layer live" />
         {actionText && <TextActions pageId={page.id} t={actionText} zoom={zoom} full={!!selected} />}
+        {actionImage && <ImageActions pageId={page.id} pageW={W} pageH={H} img={actionImage} zoom={zoom} />}
       </div>
     </div>
   );

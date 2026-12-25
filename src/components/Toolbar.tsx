@@ -50,8 +50,8 @@ export function Toolbar(p: Props) {
     <header className="toolbar">
       <div className="group">
         <span className="brand">✍️ InkPad</span>
-        <button className="btn" onClick={p.onOpen} title="Mở file PDF (Ctrl+O)">
-          <Icon name="open" /> <span>Mở PDF</span>
+        <button className="btn" onClick={p.onOpen} title="Mở file PDF hoặc Word (.docx) (Ctrl+O)">
+          <Icon name="open" /> <span>Mở file</span>
         </button>
         <button className="btn icon" onClick={p.onNewBlank} title="Tài liệu trắng mới">
           <Icon name="blank" />

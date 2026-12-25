@@ -29,12 +29,27 @@ export interface TextItem {
   sourceStrokes?: Stroke[];
 }
 
+export interface ImageItem {
+  id: string;
+  /** góc trên-trái của ảnh (đơn vị trang PDF point) */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** data URL chuẩn hoá (image/png hoặc image/jpeg) */
+  src: string;
+  mimeType: 'image/png' | 'image/jpeg';
+}
+
 export interface Page {
   id: string;
   width: number;
   height: number;
-  /** chỉ số trang trong file PDF gốc; null = trang giấy trắng */
+  /** chỉ số trang trong file PDF gốc; null = trang giấy trắng / trang Word */
   pdfIndex: number | null;
+  /** ảnh nền (data URL PNG) cho trang được render từ file Word (.docx) */
+  bgImage?: string;
+  images: ImageItem[];
   strokes: Stroke[];
   texts: TextItem[];
 }

@@ -1,12 +1,12 @@
 import { create } from 'zustand';
-import type { Lang, Page, Stroke, TextItem, Tool } from './types';
+import type { ImageItem, Lang, Page, Stroke, TextItem, Tool } from './types';
 import type { PdfDoc } from './lib/pdf';
 import { uid } from './lib/ink';
 
 export const A4 = { width: 595, height: 842 };
 
 export function blankPage(w = A4.width, h = A4.height): Page {
-  return { id: uid(), width: w, height: h, pdfIndex: null, strokes: [], texts: [] };
+  return { id: uid(), width: w, height: h, pdfIndex: null, images: [], strokes: [], texts: [] };
 }
 
 export interface Pending {
@@ -40,6 +40,7 @@ interface State {
   recognizing: Pending[];
   lastConverted: { pageId: string; textId: string } | null;
   selected: { pageId: string; textId: string } | null;
+  selectedImage: { pageId: string; imageId: string } | null;
   editing: { pageId: string; textId: string } | null;
   toast: string | null;
   penInfo: { type: string; pressure: number; buttons: number };
@@ -76,6 +77,7 @@ export const useStore = create<State>((set, get) => ({
   recognizing: [],
   lastConverted: null,
   selected: null,
+  selectedImage: null,
   editing: null,
   toast: null,
   penInfo: { type: '-', pressure: 0, buttons: 0 },
@@ -93,12 +95,28 @@ export const useStore = create<State>((set, get) => ({
   undo: () => {
     const { past, pages, future } = get();
     if (!past.length) return;
-    set({ pages: past[past.length - 1], past: past.slice(0, -1), future: [pages, ...future], lastConverted: null, selected: null, editing: null });
+    set({
+      pages: past[past.length - 1],
+      past: past.slice(0, -1),
+      future: [pages, ...future],
+      lastConverted: null,
+      selected: null,
+      selectedImage: null,
+      editing: null,
+    });
   },
   redo: () => {
     const { past, pages, future } = get();
     if (!future.length) return;
-    set({ pages: future[0], future: future.slice(1), past: [...past, pages], lastConverted: null, selected: null, editing: null });
+    set({
+      pages: future[0],
+      future: future.slice(1),
+      past: [...past, pages],
+      lastConverted: null,
+      selected: null,
+      selectedImage: null,
+      editing: null,
+    });
   },
   showToast: (msg) => {
     window.clearTimeout(toastTimer);
@@ -113,6 +131,10 @@ export function updatePage(pages: Page[], pageId: string, fn: (p: Page) => Page)
 
 export function updateText(pages: Page[], pageId: string, textId: string, fn: (t: TextItem) => TextItem): Page[] {
   return updatePage(pages, pageId, (p) => ({ ...p, texts: p.texts.map((t) => (t.id === textId ? fn(t) : t)) }));
+}
+
+export function updateImage(pages: Page[], pageId: string, imageId: string, fn: (img: ImageItem) => ImageItem): Page[] {
+  return updatePage(pages, pageId, (p) => ({ ...p, images: p.images.map((img) => (img.id === imageId ? fn(img) : img)) }));
 }
 
 export function findText(pageId: string, textId: string): TextItem | undefined {
